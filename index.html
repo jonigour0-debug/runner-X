@@ -1,72 +1,80 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>RUNNER X</title>
-<style>*{box-sizing:border-box}body{ margin:0;background:#080d20;color:white; font-family:Arial,sans-serif;text-align:center; overflow:hidden;}header{padding:10px}h1{color:#00eaff;letter-spacing:5px;margin:5px}#stats{ display:flex;justify-content:space-around; font-weight:bold;padding:10px;font-size:14px;}canvas{ display:block;width:100%;max-width:650px; height:55vh;margin:auto; background:#14274b;border:2px solid #00d9ff; border-radius:14px;}button{ background:#00cfff;color:#07111f; border:0;border-radius:10px; padding:12px;margin:5px; font-weight:bold;font-size:14px;}button:active{transform:scale(.94)}#controls{margin-top:5px}#shop{ position:fixed;inset:0;background:#080d20; display:none;overflow:auto;padding:20px; z-index:5;}.item{ background:#16294b;padding:12px; margin:10px;border-radius:12px;}#message{color:#ffe66d;font-weight:bold}</style></head>
-<body>
-<header><h1>RUNNER X</h1><div>SUPER RUNNING ADVENTURE</div></header>
-<div id="stats"><div> <span id="coins">0</span></div><div> LV <span id="level">1</span></div><div> <span id="speed">1</span></div></div>
-<canvas id="game" width="600" height="650"></canvas>
-<div id="message">Tap START to begin!</div>
-<div id="controls"><button onclick="move(-1)">⬅ LEFT</button><button onclick="jump()">⬆ JUMP</button><button onclick="move(1)">RIGHT ➡</button><br><button onclick="jet()"> JET POWER</button><button onclick="startGame()"> START / RESTART</button><button onclick="openShop()"> SHOP</button></div>
-<div id="shop"><h1>RUNNER X STORE</h1><p>Your coins: <span id="shopCoins">0</span></p>
-<div class="item"><h3> Speed Upgrade</h3><p>Increase your running speed!</p><button onclick="buy('speed',100)">BUY - 100 COINS</button></div>
-<div class="item"><h3> Winter Jacket</h3><p>Unlock a stylish jacket.</p><button onclick="buy('jacket',150)">BUY - 150 COINS</button></div>
-<div class="item"><h3> Super Sweater</h3><p>Unlock a new sweater.</p><button onclick="buy('sweater',250)">BUY - 250 COINS</button></div>
-<div class="item"><h3> Jetpack</h3><p>Unlock flying boost power.</p><button onclick="buy('jet',400)">BUY - 400 COINS</button></div>
-<div class="item"><h3> Golden Outfit</h3><p>Unlock a golden character outfit.</p><button onclick="buy('gold',600)">BUY - 600 COINS</button></div>
-<button onclick="closeShop()">CLOSE STORE</button></div>
-<script>const canvas=document.getElementById("game");const ctx=canvas.getContext("2d");
-let coins=Number(localStorage.getItem("rxcoins"))||0;let owned=JSON.parse(localStorage.getItem("rxowned")||'["default"]');let outfit=localStorage.getItem("rxoutfit")||"default";let speedLevel=Number(localStorage.getItem("rxlevel"))||1;
-let running=false;let lane=1;let playerY=510;let jumpHeight=0;let velocity=0;let objects=[];let distance=0;let score=0;let jetTime=0;let lastTime=0;let spawnTimer=0;
-const lanes=[170,300,430];
-function save(){ localStorage.setItem("rxcoins",coins); localStorage.setItem("rxowned",JSON.stringify(owned)); localStorage.setItem("rxlevel",speedLevel); localStorage.setItem("rxoutfit",outfit); updateUI();}
-function updateUI(){ document.getElementById("coins").textContent=coins; document.getElementById("shopCoins").textContent=coins; document.getElementById("level").textContent=speedLevel; document.getElementById("speed").textContent=speedLevel;}
-function drawBackground(){ let g=ctx.createLinearGradient(0,0,0,650); g.addColorStop(0,"#102d58"); g.addColorStop(1,"#050b20"); ctx.fillStyle=g; ctx.fillRect(0,0,600,650);
- // City buildings for(let i=0;i<12;i++){  let x=i*55-distance%55;  ctx.fillStyle=i%2?"#19345b":"#102847";  ctx.fillRect(x,140,35,180);  ctx.fillStyle="#00cfff";  for(let y=155;y<280;y+=30)   ctx.fillRect(x+10,y,6,8); }
- // Running track ctx.fillStyle="#26364e"; ctx.fillRect(90,300,420,350);
- ctx.strokeStyle="#ffffff55"; ctx.lineWidth=4; ctx.setLineDash([25,20]); ctx.beginPath(); ctx.moveTo(230,300);ctx.lineTo(230,650); ctx.moveTo(370,300);ctx.lineTo(370,650); ctx.stroke(); ctx.setLineDash([]);
- ctx.fillStyle="#00eaff"; ctx.fillRect(85,300,5,350); ctx.fillRect(510,300,5,350);}
-function drawPlayer(){ let x=lanes[lane]; let y=playerY-jumpHeight; let color={ default:"#00dfff", jacket:"#ff7043", sweater:"#c084fc", gold:"#ffd700" }[outfit]||"#00dfff";
- // Jet flame if(jetTime>0){  ctx.fillStyle="#ffb000";  ctx.beginPath();  ctx.moveTo(x-15,y+45);  ctx.lineTo(x-8,y+90+Math.random()*15);  ctx.lineTo(x,y+45);  ctx.fill();  ctx.beginPath();  ctx.moveTo(x+5,y+45);  ctx.lineTo(x+15,y+85+Math.random()*15);  ctx.lineTo(x+20,y+45);  ctx.fill(); }
- // Head ctx.fillStyle="#ffc99b"; ctx.beginPath();ctx.arc(x,y,19,0,Math.PI*2);ctx.fill();
- // Hair ctx.fillStyle="#24202c"; ctx.beginPath(); ctx.arc(x,y-7,19,Math.PI,Math.PI*2); ctx.fill();
- // Body ctx.fillStyle=color; ctx.fillRect(x-19,y+20,38,48);
- // Arms ctx.strokeStyle="#ffc99b"; ctx.lineWidth=10; ctx.beginPath(); ctx.moveTo(x-15,y+28); ctx.lineTo(x-32,y+49); ctx.moveTo(x+15,y+28); ctx.lineTo(x+30,y+48); ctx.stroke();
- // Legs ctx.strokeStyle="#e5e7eb"; ctx.lineWidth=12; ctx.beginPath(); ctx.moveTo(x-9,y+65); ctx.lineTo(x-17,y+91); ctx.moveTo(x+9,y+65); ctx.lineTo(x+17,y+91); ctx.stroke();
- ctx.fillStyle="#111827"; ctx.fillRect(x-28,y+88,20,9); ctx.fillRect(x+10,y+88,20,9);}
-function drawObject(o){ let x=lanes[o.lane]; let y=o.y;
- if(o.type==="coin"){  ctx.fillStyle="#ffd700";  ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fill();  ctx.strokeStyle="#fff2a1";ctx.lineWidth=3;  ctx.stroke();  ctx.fillStyle="#9c5b00";  ctx.font="bold 15px Arial";  ctx.fillText("$",x-5,y+5); } else{  ctx.fillStyle="#ff355d";  ctx.fillRect(x-20,y-20,40,40);  ctx.fillStyle="#ffb2c0";  ctx.fillRect(x-12,y-12,24,8); }}
-function spawn(){ let type=Math.random()<0.68?"coin":"obstacle"; let l=Math.floor(Math.random()*3); objects.push({type,lane:l,y:300});}
-function startGame(){ if(running)return; objects=[]; lane=1; playerY=510; jumpHeight=0; velocity=0; score=0; distance=0; jetTime=0; spawnTimer=0; running=true; document.getElementById("message").textContent="Run and collect coins!"; requestAnimationFrame(loop);}
-function move(dir){ lane=Math.max(0,Math.min(2,lane+dir));}
-function jump(){ if(!running||jumpHeight>0)return; velocity=15;}
-function jet(){ if(owned.includes("jet")&&running){  jetTime=4; } else{  document.getElementById("message").textContent=  "Unlock Jetpack in the store first!"; }}
-function loop(time){ if(!running)return;
- let dt=Math.min((time-lastTime)/1000||0.016,0.04); lastTime=time;
- distance+=dt*(100+speedLevel*15); spawnTimer+=dt;
- drawBackground();
- // Jump physics if(jumpHeight>0||velocity>0){  jumpHeight+=velocity*60*dt;  velocity-=0.65;  if(jumpHeight<=0){   jumpHeight=0;velocity=0;  } }
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RUNNER X 3D</title><style>*{box-sizing:border-box}body{margin:0;background:#071326;color:white;font-family:Arial;text-align:center}h1{color:#00eaff;letter-spacing:5px;margin:12px}#stats{display:flex;justify-content:space-around;padding:10px;font-weight:bold}#game{width:100%;height:62vh;display:block;touch-action:pan-y}button{border:0;border-radius:10px;padding:12px;margin:4px;background:#00dfff;color:#061326;font-weight:bold}.controls{padding:8px}#msg{color:#ffe36e;font-weight:bold;padding:5px}</style></head><body>
+<h1>RUNNER X</h1><div>3D SUPER RUNNING ADVENTURE</div>
+<div id="stats"><span> <b id="coins">0</b></span><span> LV <b id="level">1</b></span><span> <b id="score">0</b></span></div>
+<div id="game"></div><div id="msg">Press START to play!</div>
+<div class="controls"><button onclick="startGame()"> START</button><button onclick="move(-1)">⬅ LEFT</button><button onclick="jump()">⬆ JUMP</button><button onclick="move(1)">RIGHT ➡</button><br><button onclick="activateJet()"> JET</button><button onclick="toggleMusic()"> MUSIC ON/OFF</button><button onclick="playRoar()"> ROAR</button><button onclick="playCry()"> CHEER</button></div>
+<script type="module">import * as THREE from"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+// GAME SETTINGSconst holder=document.getElementById("game");const scene=new THREE.Scene();scene.background=new THREE.Color(0x102b50);scene.fog=new THREE.Fog(0x102b50,25,100);
+const camera=new THREE.PerspectiveCamera(65,holder.clientWidth/holder.clientHeight,0.1,150);camera.position.set(0,5,10);camera.lookAt(0,1,0);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(holder.clientWidth,holder.clientHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;holder.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9ddcff,0x18233c,2));
+const light=new THREE.DirectionalLight(0xffffff,2.5);light.position.set(-5,12,8);light.castShadow=true;scene.add(light);
+// MATERIALSconst mat=(color)=>new THREE.MeshStandardMaterial({color,roughness:0.65});
+const blue=mat(0x00cfff);const skin=mat(0xffc99c);const black=mat(0x172035);const gold=mat(0xffd000);const roadMat=mat(0x263650);
+// OBJECT HELPERfunction box(w,h,d,material,x,y,z){ const m=new THREE.Mesh( new THREE.BoxGeometry(w,h,d),material ); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; scene.add(m); return m;}
+function sphere(r,material,x,y,z){ const m=new THREE.Mesh( new THREE.SphereGeometry(r,20,16),material ); m.position.set(x,y,z); m.castShadow=true; scene.add(m); return m;}
+// GROUNDbox(11,0.3,130,roadMat,0,-0.2,-40);
+for(let x of [-1.5,1.5]){ for(let z=-100;z<10;z+=8){ box(0.07,0.02,3,mat(0xffffff),x,0,z); }}
+// CITYfor(let side of [-1,1]){ for(let i=0;i<15;i++){ let height=4+Math.random()*12; let building=box( 3,height,4, mat(i%2?0x193d68:0x233e70), side*(7+Math.random()*4), height/2-0.2, -i*9 );
+ // glowing windows for(let y=1;y<height-1;y+=2){  box(.35,.5,.08,mat(0x00baff),  building.position.x-side*0.5,y,  building.position.z+2.04); } }}
+// 3D CHARACTERconst player=new THREE.Group();scene.add(player);player.position.set(0,0,3);
+const body=new THREE.Group();player.add(body);
+const torso=new THREE.Mesh( new THREE.BoxGeometry(.8,1.1,.45),blue);torso.position.y=1.65;body.add(torso);
+const head=sphere(.36,skin,0,2.5,0);body.add(head);
+const hair=sphere(.37,black,0,2.68,0);hair.scale.set(1,.5,1);body.add(hair);
+// Eyesfor(let x of [-.13,.13]){ let eye=sphere(.045,black,x,2.53,.32); body.add(eye);}
+const arms=[];for(let x of [-.52,.52]){ let arm=new THREE.Group(); arm.position.set(x,2,0); let limb=box(.22,.85,.25,skin,0,-.35,0); arm.add(limb); body.add(arm); arms.push(arm);}
+const legs=[];for(let x of [-.23,.23]){ let leg=new THREE.Group(); leg.position.set(x,1.15,0); box(.27,.85,.3,black,0,-.4,0).parent=leg; box(.4,.2,.55,blue,0,-.85,.12).parent=leg; body.add(leg); legs.push(leg);}
+// Jet flamesconst flames=[];for(let x of [-.25,.25]){ const flame=sphere(.15,mat(0xff6600),x,1.1,.35); flame.visible=false; flames.push(flame);}
+// COINS AND OBSTACLESlet objects=[];let running=false;let lane=1;let coins=Number(localStorage.rx3coins)||0;let level=Number(localStorage.rx3level)||1;let score=0;let jumpY=0;let jumpVelocity=0;let jetTime=0;let spawnTimer=0;let lastTime=0;
+const lanes=[-3,0,3];
+function spawn(){ let isCoin=Math.random()<.7; let x=lanes[Math.floor(Math.random()*3)]; let obj;
+ if(isCoin){  obj=new THREE.Mesh(  new THREE.TorusGeometry(.42,.12,10,24),  gold);  obj.userData.type="coin";  obj.position.set(x,1.4,-65); }else{  obj=new THREE.Mesh(  new THREE.BoxGeometry(1.2,1.4,1),  mat(0xff315c));  obj.userData.type="obstacle";  obj.position.set(x,.7,-65); }
+ scene.add(obj); objects.push(obj);}
+// AUDIO SYSTEMlet audio=null;let musicOn=true;let musicTimer=null;
+function initAudio(){ if(audio)return; audio=new (window.AudioContext||window.webkitAudioContext)(); if(audio.state==="suspended")audio.resume();}
+function tone(freq,duration,type="sine",volume=.12){ if(!audio)return; const osc=audio.createOscillator(); const gain=audio.createGain(); osc.type=type; osc.frequency.setValueAtTime(freq,audio.currentTime); gain.gain.setValueAtTime(volume,audio.currentTime); gain.gain.exponentialRampToValueAtTime( .001,audio.currentTime+duration ); osc.connect(gain); gain.connect(audio.destination); osc.start(); osc.stop(audio.currentTime+duration);}
+function coinSound(){ tone(900,.09,"sine"); setTimeout(()=>tone(1300,.13,"sine"),70);}
+function jumpSound(){ tone(300,.18,"triangle"); setTimeout(()=>tone(650,.15,"triangle"),80);}
+function jetSound(){ tone(100,.6,"sawtooth",.08); tone(180,.5,"sawtooth",.06);}
+function playRoar(){ initAudio(); // Original synthesized monster-style roar tone(95,.7,"sawtooth",.18); setTimeout(()=>tone(65,.6,"sawtooth",.15),180); setTimeout(()=>tone(120,.3,"triangle",.1),400);}
+function playCry(){ initAudio(); // Cheer sound tone(650,.2,"triangle"); setTimeout(()=>tone(850,.3,"triangle"),150); setTimeout(()=>tone(1100,.35,"triangle"),350);}
+function backgroundMusic(){ if(!audio||!musicOn)return; const notes=[220,277,330,277,247,330,392,330]; let i=0; musicTimer=setInterval(()=>{ if(!musicOn)return; tone(notes[i%notes.length],.22,"triangle",.035); i++; },300);}
+function toggleMusic(){ initAudio(); musicOn=!musicOn; if(musicTimer)clearInterval(musicTimer); if(musicOn)backgroundMusic(); document.getElementById("msg").textContent= musicOn?"Music ON":"Music OFF";}
+// GAME CONTROLSfunction move(d){ if(!running)return; lane=Math.max(0,Math.min(2,lane+d));}
+function jump(){ if(!running||jumpY>0)return; jumpVelocity=9; jumpSound();}
+function activateJet(){ if(!running)return; jetTime=3; jetSound(); document.getElementById("msg").textContent="JET BOOST ACTIVATED!";}
+function startGame(){ initAudio(); if(musicOn&&!musicTimer)backgroundMusic();
+ if(running)return;
+ objects.forEach(o=>scene.remove(o)); objects=[]; lane=1; score=0; jumpY=0; jumpVelocity=0; jetTime=0; spawnTimer=0; running=true; lastTime=0;
+ document.getElementById("msg").textContent="RUNNER X STARTED!"; requestAnimationFrame(loop);}
+// GAME OVERfunction gameOver(){ running=false; document.getElementById("msg").textContent= "GAME OVER! Score: "+score+" | Coins: "+coins;}
+// MAIN GAME LOOPfunction loop(time){ if(!running)return;
+ let dt=Math.min((time-lastTime)/1000||.016,.04); lastTime=time;
+ spawnTimer+=dt; if(spawnTimer>1){ spawn(); spawnTimer=0; }
+ if(jumpY>0||jumpVelocity>0){ jumpY+=jumpVelocity*dt; jumpVelocity-=22*dt; if(jumpY<=0){ jumpY=0; jumpVelocity=0; } }
  if(jetTime>0)jetTime-=dt;
- if(spawnTimer>0.8){  spawn();  spawnTimer=0; }
- let gameSpeed=(190+speedLevel*20)*(jetTime>0?1.4:1);
- for(let i=objects.length-1;i>=0;i--){  let o=objects[i];  o.y+=gameSpeed*dt;
-  drawObject(o);
-  if(o.lane===lane&&Math.abs(o.y-playerY)<35){   if(o.type==="coin"){    coins+=1;    score++;    save();    objects.splice(i,1);    continue;   }   else if(jumpHeight<35&&jetTime<=0){    running=false;    document.getElementById("message").textContent=    "GAME OVER! Coins collected: "+score;    save();    return;   }  }
-  if(o.y>680)objects.splice(i,1); }
- drawPlayer();
- ctx.fillStyle="white"; ctx.font="bold 20px Arial"; ctx.fillText("SCORE: "+score,20,35);
- requestAnimationFrame(loop);}
-function buy(item,cost){ if(owned.includes(item)){  if(["jacket","sweater","gold"].includes(item)){   outfit=item;   save();   document.getElementById("message").textContent="Outfit equipped!";  }else{   document.getElementById("message").textContent="Already unlocked!";  }  return; }
- if(coins<cost){  document.getElementById("message").textContent="Not enough coins!";  return; }
- coins-=cost; owned.push(item);
- if(item==="speed"){  speedLevel++; }
- if(["jacket","sweater","gold"].includes(item)){  outfit=item; }
- save(); document.getElementById("message").textContent="Upgrade unlocked!";}
-function openShop(){ running=false; document.getElementById("shop").style.display="block"; updateUI();}
-function closeShop(){ document.getElementById("shop").style.display="none";}
-document.addEventListener("keydown",e=>{ if(e.key==="ArrowLeft")move(-1); if(e.key==="ArrowRight")move(1); if(e.key==="ArrowUp"||e.key===" ")jump();});
-let touchStart=0;canvas.addEventListener("touchstart",e=>{ touchStart=e.touches[0].clientX;},{passive:true});
-canvas.addEventListener("touchend",e=>{ let dx=e.changedTouches[0].clientX-touchStart; if(Math.abs(dx)>30)move(dx>0?1:-1); else jump();});
-updateUI();drawBackground();drawPlayer();</script></body></html>
+ // CHARACTER MOVEMENT player.position.x=THREE.MathUtils.lerp( player.position.x,lanes[lane],dt*12 );
+ player.position.y=jumpY+(jetTime>0?.5:0);
+ body.rotation.z=Math.sin(time*.012)*.08; arms.forEach((a,i)=>{ a.rotation.x=Math.sin(time*.012+i*Math.PI)*.8; }); legs.forEach((l,i)=>{ l.rotation.x=Math.sin(time*.012+i*Math.PI)*.8; });
+ flames.forEach(f=>{ f.visible=jetTime>0; f.scale.y=.8+Math.random(); });
+ // MOVE OBJECTS let gameSpeed=17+level*2; if(jetTime>0)gameSpeed*=1.3;
+ for(let i=objects.length-1;i>=0;i--){ let o=objects[i]; o.position.z+=gameSpeed*dt;
+ if(o.userData.type==="coin"){ o.rotation.y+=dt*4; o.position.y=1.4+Math.sin(time*.005)*.15; }
+ // COLLISION let dx=Math.abs(player.position.x-o.position.x); let dz=Math.abs(player.position.z-o.position.z);
+ if(dx<.85&&dz<.9&& Math.abs(player.position.y-o.position.y)<1.5){
+ if(o.userData.type==="coin"){ coins++; score++; coinSound(); scene.remove(o); objects.splice(i,1); document.getElementById("coins").textContent=coins; localStorage.rx3coins=coins; continue; }
+ if(jumpY<1&&jetTime<=0){ gameOver(); return; } }
+ if(o.position.z>12){ scene.remove(o); objects.splice(i,1); } }
+ // SCORE document.getElementById("score").textContent=score;
+ // CAMERA camera.position.x=player.position.x*.25; camera.lookAt(player.position.x*.2,1,-2);
+ renderer.render(scene,camera); requestAnimationFrame(loop);}
+// MOBILE SWIPElet touchX=0;renderer.domElement.addEventListener("touchstart",e=>{ touchX=e.touches[0].clientX;},{passive:true});
+renderer.domElement.addEventListener("touchend",e=>{ let dx=e.changedTouches[0].clientX-touchX; if(Math.abs(dx)>30)move(dx>0?1:-1); else jump();},{passive:true});
+window.addEventListener("keydown",e=>{ if(e.key==="ArrowLeft")move(-1); if(e.key==="ArrowRight")move(1); if(e.key==="ArrowUp"||e.key===" ")jump();});
+window.addEventListener("resize",()=>{ const w=holder.clientWidth; const h=holder.clientHeight; camera.aspect=w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h);});
+// INITIAL SCREENrenderer.render(scene,camera);document.getElementById("coins").textContent=coins;document.getElementById("level").textContent=level;
+</script></body></html>
 
 
-
-
+ 
